@@ -66,7 +66,7 @@ El repositorio ya está listo para un Space de Gradio: `app.py` es el punto de e
 ```bash
 pip install huggingface_hub
 hf auth login
-hf upload <usuario>/quien-trabaja-aqui . . --repo-type space --exclude ".venv/*" ".git/*" "datos/registro/*"
+hf upload <usuario>/quien-trabaja-aqui . . --repo-type space --exclude ".venv/*" --exclude ".git/*" --exclude "datos/registro/*"
 ```
 
 El Space queda en `https://huggingface.co/spaces/<usuario>/quien-trabaja-aqui`.

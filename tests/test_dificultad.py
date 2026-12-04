@@ -144,3 +144,22 @@ def test_partida_abandonada_no_comparte_numero_con_la_siguiente(monkeypatch, tmp
         filas = list(csv.DictReader(archivo))
     assert [f["partida"] for f in filas] == ["1", "2"]
     assert [f["tarjetas"] for f in filas] == ["12", "4"]
+
+
+def test_toque_de_un_tablero_anterior_no_cuenta_en_la_partida_nueva(monkeypatch, tmp_path):
+    """Un toque que llega con el número de una partida anterior se ignora."""
+    monkeypatch.setattr(partida, "REGISTRO", tmp_path / "partidas.csv")
+    salida = juego.nueva_partida(None, "12")
+    salida = juego.nueva_partida(salida[6], "6")
+    est, objetivo, sesion = salida[0], salida[1], salida[6]
+    vieja = SimpleNamespace(oficio=objetivo, partida=est["partida"] - 1)
+    assert juego.elegir(est, objetivo, sesion, vieja) == (gr.skip(),) * 8
+    actual = SimpleNamespace(oficio=objetivo, partida=est["partida"])
+    assert juego.elegir(est, objetivo, sesion, actual)[1] is None
+
+
+def test_el_servidor_no_publica_el_registro_de_partidas():
+    """Solo los pictogramas son descargables; el registro anónimo no se expone en la versión web."""
+    from rutas import DATOS, REGISTRO
+    assert str(DATOS) not in juego.ARCHIVOS_PUBLICOS
+    assert not any(str(REGISTRO).startswith(p) for p in juego.ARCHIVOS_PUBLICOS)

@@ -16,7 +16,9 @@ from backend.partida import LISTA, POLITICA, iniciar_partida, procesar_eleccion
 from backend.voz import precargar, sonido
 from ia_models.agente_id3 import ATRIBUTOS
 from ia_models.entorno import NIVELES_APOYO
-from rutas import DATOS, PICTOS
+from rutas import PICTOS
+
+ARCHIVOS_PUBLICOS = [str(PICTOS)]
 
 FUENTE = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">'
 CLARO = """() => {
@@ -26,7 +28,11 @@ CLARO = """() => {
 }"""
 CLIC = """element.addEventListener('click', e => {
   const b = e.target.closest('button[data-o]');
-  if (b && !b.disabled) { b.classList.add('pulsada'); trigger('click', {oficio: b.dataset.o}); }
+  const t = b && b.closest('.tablero');
+  if (b && !b.disabled) {
+    b.classList.add('pulsada');
+    trigger('click', {oficio: b.dataset.o, partida: t && t.dataset.p ? Number(t.dataset.p) : null});
+  }
 });"""
 SONAR = """watch('value', () => {
   const a = element.querySelector('audio');
@@ -182,15 +188,19 @@ def panel(mensaje, tono, rotulo, palabras, usadas, frase=False):
             f'<p class="contador" aria-label="Pistas usadas: {usadas} de {len(ATRIBUTOS)}">Pistas {estrellas}</p></section>')
 
 
-def tablero(malos=(), gana=None, oficios=LISTA):
-    """Tablero de oficios; marca fallos, acierto y bloquea casillas ya jugadas."""
+def tablero(malos=(), gana=None, oficios=LISTA, partida=None):
+    """Tablero de oficios; marca fallos, acierto y bloquea casillas ya jugadas.
+
+    El número de partida viaja con cada toque para descartar los que lleguen de un tablero anterior.
+    """
     ultimo = malos[-1] if malos and not gana else None
     casillas = "".join(
         f'<button class="casilla{" gana" if o == gana else " mal" if o in malos else ""}{" ultimo" if o == ultimo else ""}"'
         f' data-o="{o}"{" disabled" if gana or o in malos else ""}>{img(o)}<span>{o.upper()}</span></button>'
         for o in oficios)
     extra = "" if len(oficios) == len(LISTA) else f" t{len(oficios)}"
-    return f'<div class="tablero{extra}{" fin" if gana else ""}">{casillas}</div>'
+    marca = "" if partida is None else f' data-p="{partida}"'
+    return f'<div class="tablero{extra}{" fin" if gana else ""}"{marca}>{casillas}</div>'
 
 
 def pie(sesion, est, partida=None):
@@ -207,27 +217,32 @@ def nueva_partida(sesion, tamano=12):
     est, objetivo, pista, palabras, dicho, sesion = iniciar_partida(sesion, tamano=tamano)
     rotulo = "🤖 Pista" if pista else "🤖 Mira bien"
     return (est, objetivo, panel("¿Quién trabaja aquí? 🤔", "", rotulo, palabras, len(est["dadas"]), frase=bool(pista)),
-            tablero(est["malos"], oficios=est["tablero"]), sonido(dicho), dicho, sesion, pie(sesion, est))
+            tablero(est["malos"], oficios=est["tablero"], partida=est["partida"]), sonido(dicho), dicho, sesion,
+            pie(sesion, est))
 
 
 def elegir(est, objetivo, sesion, evt: gr.EventData):
+    """Procesa el toque de una tarjeta; ignora toques inválidos o de un tablero anterior."""
     try:
         r = evt.oficio
     except Exception:
         r = None
+    jugada = getattr(evt, "partida", None)
     oficios = est.get("tablero", LISTA) if est else LISTA
-    if objetivo is None or r not in oficios or r in est["malos"]:
+    anterior = jugada is not None and est is not None and jugada != est.get("partida")
+    if objetivo is None or anterior or r not in oficios or r in est["malos"]:
         return (gr.skip(),) * 8
     res = procesar_eleccion(est, objetivo, sesion, r)
     if res["acierto"]:
         informe = pie(sesion, est, partida=res["partida"])
         return (est, None, panel(f"🎉 ¡Muy bien! Es el {objetivo.upper()}", "bien", "", [objetivo], len(est["dadas"])),
-                tablero(est["malos"], objetivo, oficios), sonido(res["dicho"]), res["dicho"], sesion, informe)
+                tablero(est["malos"], objetivo, oficios, est["partida"]), sonido(res["dicho"]), res["dicho"], sesion, informe)
     rotulo = "🤖 Pista" if res["pista"] else "🤖 Mira bien"
     return (est, objetivo,
             panel(f"❌ No es {r.upper()}. ¡Intenta otra vez!", "error", rotulo, res["palabras"],
                   len(est["dadas"]), frase=bool(res["pista"])),
-            tablero(est["malos"], oficios=oficios), sonido(res["dicho"]), res["dicho"], sesion, pie(sesion, est))
+            tablero(est["malos"], oficios=oficios, partida=est["partida"]), sonido(res["dicho"]), res["dicho"], sesion,
+            pie(sesion, est))
 
 
 with gr.Blocks(title="¿Quién trabaja aquí?") as demo:
@@ -258,7 +273,7 @@ with gr.Blocks(title="¿Quién trabaja aquí?") as demo:
 def lanzar(compartir=False, abrir=False):
     """Inicia el servidor del juego; opcionalmente crea un enlace público temporal y abre el navegador."""
     threading.Thread(target=precargar, daemon=True).start()
-    demo.launch(allowed_paths=[str(DATOS)], css=CSS, js=CLARO, head=FUENTE, share=compartir, inbrowser=abrir)
+    demo.launch(allowed_paths=ARCHIVOS_PUBLICOS, css=CSS, js=CLARO, head=FUENTE, share=compartir, inbrowser=abrir)
 
 
 if __name__ == "__main__":

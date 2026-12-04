@@ -30,7 +30,7 @@ def registrar(sesion, est, objetivo, respuesta, acierto):
             with REGISTRO.open(newline="", encoding="utf-8") as f:
                 anterior = next(csv.reader(f), None)
             if anterior != CAMPOS:
-                REGISTRO.rename(REGISTRO.with_name(f"partidas_{time.strftime('%Y%m%d_%H%M%S')}.csv"))
+                REGISTRO.rename(REGISTRO.with_name(f"partidas_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.csv"))
         nuevo = not REGISTRO.exists() or REGISTRO.stat().st_size == 0
         with REGISTRO.open("a", newline="", encoding="utf-8") as f:
             salida = csv.writer(f)
