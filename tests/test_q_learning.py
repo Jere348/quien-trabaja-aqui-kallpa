@@ -71,11 +71,6 @@ def test_politica_q_recurre_a_id3_en_un_estado_desconocido():
     assert politica(estado, objetivo) == politica_id3(estado, objetivo) == "herramienta"
 
 
-@pytest.mark.xfail(
-    reason="El respaldo ID3 puede elegir lugar mientras quedan otras acciones",
-    strict=True,
-    raises=AssertionError,
-)
 def test_politica_q_respeta_acciones_validas_tambien_en_estados_desconocidos():
     estado = nuevo_estado() | {
         "cands": {"médico"},

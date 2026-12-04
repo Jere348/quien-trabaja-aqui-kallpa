@@ -10,8 +10,7 @@ import pytest
 from backend import partida, voz
 
 CABECERA = [
-    "fecha", "sesion", "partida", "apoyo", "objetivo", "pista", "respuesta", "acierto", "fallos"
-]
+    "fecha", "sesion", "partida", "apoyo", "objetivo", "pista", "respuesta", "acierto", "fallos", "tarjetas", "tablero"]
 
 
 @pytest.fixture
@@ -72,18 +71,13 @@ def test_registro_escribe_una_cabecera_y_una_fila_por_turno(archivo_registro):
 
     assert filas[0] == CABECERA
     assert [fila[1:] for fila in filas[1:]] == [
-        ["sesión-prueba", "2", "medio", "médico", primera_pista, "enfermero", "0", "1"],
-        ["sesión-prueba", "2", "medio", "médico", segunda_pista, "médico", "1", "1"],
+        ["sesión-prueba", "2", "medio", "médico", primera_pista, "enfermero", "0", "1", "12", "|".join(partida.LISTA)],
+        ["sesión-prueba", "2", "medio", "médico", segunda_pista, "médico", "1", "1", "12", "|".join(partida.LISTA)],
     ]
     for fila in filas[1:]:
         datetime.strptime(fila[0], "%Y-%m-%d %H:%M:%S")
 
 
-@pytest.mark.xfail(
-    reason="Un CSV preexistente pero vacío se abre sin escribir la cabecera",
-    strict=True,
-    raises=AssertionError,
-)
 def test_registro_agrega_cabecera_a_un_archivo_vacio(archivo_registro):
     archivo_registro.parent.mkdir()
     archivo_registro.touch()
@@ -92,5 +86,20 @@ def test_registro_agrega_cabecera_a_un_archivo_vacio(archivo_registro):
 
     partida.registrar(sesion, estado, "médico", "médico", True)
 
+    with archivo_registro.open(newline="", encoding="utf-8") as archivo:
+        assert next(csv.reader(archivo)) == CABECERA
+
+
+def test_registro_conserva_un_archivo_con_columnas_antiguas_y_empieza_otro(archivo_registro):
+    archivo_registro.parent.mkdir()
+    archivo_registro.write_text("fecha,sesion,partida\n2026-11-01,a,1\n", encoding="utf-8")
+    sesion = {"id": "s", "historial": [], "bolsa": ["médico"]}
+    estado, objetivo, _, _, _, sesion = partida.iniciar_partida(sesion)
+
+    partida.procesar_eleccion(estado, objetivo, sesion, objetivo)
+
+    antiguos = [r for r in archivo_registro.parent.glob("partidas_*.csv")]
+    assert len(antiguos) == 1
+    assert antiguos[0].read_text(encoding="utf-8").startswith("fecha,sesion,partida\n")
     with archivo_registro.open(newline="", encoding="utf-8") as archivo:
         assert next(csv.reader(archivo)) == CABECERA

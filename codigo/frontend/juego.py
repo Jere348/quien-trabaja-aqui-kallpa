@@ -6,6 +6,7 @@ de las partidas anteriores de la sesión. Si aún no hay tabla Q entrenada usa e
 Uso:
     python -m frontend.juego    Servidor en http://127.0.0.1:7860
 """
+import sys
 import threading
 from urllib.parse import quote
 
@@ -195,7 +196,7 @@ def tablero(malos=(), gana=None, oficios=LISTA):
 def pie(sesion, est, partida=None):
     """Línea informativa para el educador: motor activo, nivel de apoyo, partida y tarjetas."""
     motor = "Q-Learning" if POLITICA else "ID3"
-    numero = partida if partida is not None else len(sesion["historial"]) + 1
+    numero = partida or est.get("partida", len(sesion["historial"]) + 1)
     tarjetas = len(est.get("tablero", LISTA))
     return (f'<p class="pie">🤖 Agente {motor} · Apoyo {NIVELES_APOYO[est["apoyo"]]} · '
             f'Partida {numero} · {tarjetas} tarjetas</p>')
@@ -245,12 +246,20 @@ with gr.Blocks(title="¿Quién trabaja aquí?") as demo:
     audio = gr.HTML(js_on_load=SONAR, apply_default_css=False, visible="hidden")
 
     salidas = [est, objetivo, cartas, casillas, audio, dicho, sesion, informe]
-    demo.load(nueva_partida, inputs=[sesion, selector], outputs=salidas, show_progress="hidden")
-    nueva.click(nueva_partida, inputs=[sesion, selector], outputs=salidas, show_progress="hidden")
-    selector.change(nueva_partida, inputs=[sesion, selector], outputs=salidas, show_progress="hidden")
-    casillas.click(elegir, inputs=[est, objetivo, sesion], outputs=salidas, show_progress="hidden")
+    turnos = {"outputs": salidas, "show_progress": "hidden", "concurrency_id": "turno", "concurrency_limit": 1}
+    demo.load(nueva_partida, inputs=[sesion, selector], **turnos)
+    nueva.click(nueva_partida, inputs=[sesion, selector], **turnos)
+    selector.change(nueva_partida, inputs=[sesion, selector], **turnos)
+    casillas.click(elegir, inputs=[est, objetivo, sesion], **turnos)
     repetir.click(sonido, inputs=dicho, outputs=audio, show_progress="hidden")
 
-if __name__ == "__main__":
+
+
+def lanzar(compartir=False, abrir=False):
+    """Inicia el servidor del juego; opcionalmente crea un enlace público temporal y abre el navegador."""
     threading.Thread(target=precargar, daemon=True).start()
-    demo.launch(allowed_paths=[str(DATOS)], css=CSS, js=CLARO, head=FUENTE)
+    demo.launch(allowed_paths=[str(DATOS)], css=CSS, js=CLARO, head=FUENTE, share=compartir, inbrowser=abrir)
+
+
+if __name__ == "__main__":
+    lanzar(compartir="--compartir" in sys.argv, abrir="--abrir" in sys.argv)

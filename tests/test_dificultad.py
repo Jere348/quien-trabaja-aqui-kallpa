@@ -9,6 +9,7 @@ import pytest
 from backend import partida
 from frontend import juego
 from ia_models.agente_id3 import ATRIBUTOS, OFICIOS, dar_pista, evaluar, nuevo_estado
+from ia_models import entorno
 from ia_models.entorno import MAX_TURNOS, PERFILES, politica_id3, sesion_simulada
 from ia_models.q_learning import cargar, politica_q
 
@@ -66,8 +67,17 @@ def test_elegir_ignora_oficio_fuera_del_tablero(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("tamano", [4, 6])
-def test_simulacion_termina_siempre_con_tableros_reducidos(tamano):
-    """La simulación con tableros de 4 y 6 tarjetas termina y resuelve todas las partidas."""
+def test_simulacion_termina_siempre_con_tableros_reducidos(tamano, monkeypatch):
+    """La simulación con tableros de 4 y 6 tarjetas termina, resuelve todo y solo responde dentro del tablero."""
+    original = entorno.Jugador.responder
+
+    def vigilado(jugador, malos):
+        respuesta = original(jugador, malos)
+        assert len(jugador.tablero) == tamano
+        assert respuesta in jugador.tablero
+        return respuesta
+
+    monkeypatch.setattr(entorno.Jugador, "responder", vigilado)
     Q = cargar()
     politicas = [politica_id3]
     if Q:
@@ -118,3 +128,19 @@ def test_registro_no_rompe_si_falla_escritura(monkeypatch):
     res = partida.procesar_eleccion(est, objetivo, sesion, objetivo)
     assert res["acierto"] is True
     assert len(sesion["historial"]) == 1
+
+
+def test_partida_abandonada_no_comparte_numero_con_la_siguiente(monkeypatch, tmp_path):
+    """Si se cambia la dificultad a mitad de partida, la nueva ronda tiene otro número en el registro."""
+    destino = tmp_path / "partidas.csv"
+    monkeypatch.setattr(partida, "REGISTRO", destino)
+    est, objetivo, _, _, _, sesion = partida.iniciar_partida(None, tamano=12)
+    otro = next(o for o in est["tablero"] if o != objetivo)
+    partida.procesar_eleccion(est, objetivo, sesion, otro)
+    est, objetivo, _, _, _, sesion = partida.iniciar_partida(sesion, tamano=4)
+    partida.procesar_eleccion(est, objetivo, sesion, objetivo)
+
+    with destino.open(newline="", encoding="utf-8") as archivo:
+        filas = list(csv.DictReader(archivo))
+    assert [f["partida"] for f in filas] == ["1", "2"]
+    assert [f["tarjetas"] for f in filas] == ["12", "4"]

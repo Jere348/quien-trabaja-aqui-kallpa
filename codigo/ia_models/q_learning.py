@@ -9,7 +9,7 @@ import json
 import random
 import sys
 
-from ia_models.agente_id3 import OFICIOS, frase, humano, nuevo_estado, partida
+from ia_models.agente_id3 import ATRIBUTOS, OFICIOS, frase, ganancia, humano, nuevo_estado, partida
 from ia_models.entorno import (MIRA_BIEN, NIVELES_APOYO, PARTIDAS_SESION, PERFILES, acciones, clave, medir, nivel_apoyo,
                                partida_simulada, politica_id3, sesion_simulada)
 from rutas import DATOS
@@ -23,13 +23,21 @@ VARIEDAD = 0.25
 def politica_q(Q, variedad=0.0, rng=random):
     """Política codiciosa sobre Q. Con variedad > 0 alterna entre las acciones casi igual de buenas.
 
-    En estados que no se visitaron durante el entrenamiento recurre al baseline ID3.
+    En estados que no se visitaron durante el entrenamiento recurre al baseline ID3, restringido a las
+    acciones válidas del MDP para que «lugar» siga siendo la última pista.
     """
+    def respaldo(est, objetivo):
+        libres = acciones(est)
+        a = politica_id3(est, objetivo)
+        if a in libres:
+            return a
+        return max(libres, key=lambda b: ganancia(est["cands"], b) if b in ATRIBUTOS else -1)
+
     def politica(est, objetivo):
         q = Q.get(clave(est, objetivo), {})
         validas = [a for a in acciones(est) if a in q]
         if not validas:
-            return politica_id3(est, objetivo)
+            return respaldo(est, objetivo)
         mejor = max(q[a] for a in validas)
         return rng.choice([a for a in validas if q[a] >= mejor - variedad])
     return politica
