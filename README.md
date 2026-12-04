@@ -21,6 +21,8 @@ Un agente inteligente piensa en un oficio y da pistas con pictogramas ARASAAC y 
 - **Modelo principal (Hito 2):** Q-Learning que aprende qué pista dar según el oficio, los fallos de la partida y el nivel de apoyo que necesita el jugador.
 - **Juego final (Hito 3):** selector de dificultad, código en `frontend` / `backend` / `ia_models`, pruebas automáticas, calibración con partidas reales y despliegue.
 
+**Juega en línea, sin instalar nada:** https://jere.pythonanywhere.com
+
 ## Cómo probarlo
 
 Se necesita **Python 3.10 o superior** (Gradio 6 no funciona con versiones anteriores).
