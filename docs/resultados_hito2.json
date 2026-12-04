@@ -746,5 +746,67 @@
   5.3995,
   5.369833333333333,
   5.275
- ]
+ ],
+ "por_tamano": {
+  "4": {
+   "Q-Learning": {
+    "retorno": 6.736033333333333,
+    "resueltas": 1.0,
+    "exito_3": 0.988,
+    "primer_intento": 0.7408666666666667,
+    "intentos": 1.3346333333333333,
+    "pistas": 1.3346333333333333,
+    "sin_fuerte": 0.7955333333333333
+   },
+   "ID3 (baseline)": {
+    "retorno": 6.381366666666667,
+    "resueltas": 1.0,
+    "exito_3": 0.9923666666666666,
+    "primer_intento": 0.7222666666666666,
+    "intentos": 1.3362333333333334,
+    "pistas": 1.3297,
+    "sin_fuerte": 0.7311
+   }
+  },
+  "6": {
+   "Q-Learning": {
+    "retorno": 6.1576,
+    "resueltas": 1.0,
+    "exito_3": 0.973,
+    "primer_intento": 0.7008,
+    "intentos": 1.4253666666666667,
+    "pistas": 1.4243666666666666,
+    "sin_fuerte": 0.7626666666666667
+   },
+   "ID3 (baseline)": {
+    "retorno": 5.6522,
+    "resueltas": 1.0,
+    "exito_3": 0.9840333333333333,
+    "primer_intento": 0.6532,
+    "intentos": 1.4434333333333333,
+    "pistas": 1.4281666666666666,
+    "sin_fuerte": 0.6803666666666667
+   }
+  },
+  "12": {
+   "Q-Learning": {
+    "retorno": 5.351466666666667,
+    "resueltas": 0.9999333333333333,
+    "exito_3": 0.9525,
+    "primer_intento": 0.6448,
+    "intentos": 1.5594666666666666,
+    "pistas": 1.5513333333333332,
+    "sin_fuerte": 0.7289
+   },
+   "ID3 (baseline)": {
+    "retorno": 4.306966666666667,
+    "resueltas": 0.9999666666666667,
+    "exito_3": 0.9606333333333333,
+    "primer_intento": 0.5363666666666667,
+    "intentos": 1.6505666666666667,
+    "pistas": 1.6205,
+    "sin_fuerte": 0.6001333333333333
+   }
+  }
+ }
 }

@@ -48,9 +48,9 @@ def frase(attr, valor):
     return " + ".join(f"[{p.upper()}]" for p in tarjetas(attr, valor))
 
 
-def nuevo_estado():
+def nuevo_estado(tablero=None):
     """Estado inicial: candidatos, pistas dadas y fallos."""
-    return {"cands": set(OFICIOS), "dadas": set(), "fallos": 0}
+    return {"cands": set(OFICIOS if tablero is None else tablero), "dadas": set(), "fallos": 0}
 
 
 def dar_pista(est, objetivo, politica=None):

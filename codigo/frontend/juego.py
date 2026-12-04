@@ -106,6 +106,10 @@ footer { display: none !important; }
   container-type: inline-size; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 16px;
   background: #fff; border: 4px solid var(--tinta); border-radius: 24px; box-shadow: 0 8px 0 #C3D2E6;
 }
+.tablero.t4 { grid-template-columns: repeat(2, 1fr); }
+.tablero.t6 { grid-template-columns: repeat(3, 1fr); }
+.tablero.t4 .casilla img { height: clamp(110px, 24vh, 220px); }
+.tablero.t6 .casilla img { height: clamp(92px, 19vh, 180px); }
 .casilla {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0;
   padding: 8px 8px 10px; background: var(--fondo); border: 3px solid var(--borde); border-radius: 18px;
@@ -139,7 +143,11 @@ footer { display: none !important; }
 @keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes sacudir { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 @keyframes giro { to { transform: rotate(1turn); } }
-@media (orientation: portrait) { .casilla img { height: clamp(72px, 10vh, 120px); } }
+@media (orientation: portrait) {
+  .casilla img { height: clamp(72px, 10vh, 120px); }
+  .tablero.t4 .casilla img { height: clamp(96px, 16vh, 180px); }
+  .tablero.t6 .casilla img { height: clamp(84px, 13vh, 150px); }
+}
 @media (orientation: portrait) and (min-width: 600px) {
   .carta { max-width: 120px; }
   .casilla img { height: clamp(64px, 6.5vh, 100px); }
@@ -150,7 +158,7 @@ footer { display: none !important; }
   .panel { padding-inline: 0; }
   .tira { gap: 2px; padding-inline: 3px; }
   .carta { padding: 4px 2px 3px; border-width: 2px; }
-  .tablero { grid-template-columns: repeat(2, 1fr); }
+  .tablero, .tablero.t4, .tablero.t6 { grid-template-columns: repeat(2, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 """
@@ -173,30 +181,32 @@ def panel(mensaje, tono, rotulo, palabras, usadas, frase=False):
             f'<p class="contador" aria-label="Pistas usadas: {usadas} de {len(ATRIBUTOS)}">Pistas {estrellas}</p></section>')
 
 
-def tablero(malos=(), gana=None):
+def tablero(malos=(), gana=None, oficios=LISTA):
     """Tablero de oficios; marca fallos, acierto y bloquea casillas ya jugadas."""
     ultimo = malos[-1] if malos and not gana else None
     casillas = "".join(
         f'<button class="casilla{" gana" if o == gana else " mal" if o in malos else ""}{" ultimo" if o == ultimo else ""}"'
         f' data-o="{o}"{" disabled" if gana or o in malos else ""}>{img(o)}<span>{o.upper()}</span></button>'
-        for o in LISTA)
-    return f'<div class="tablero{" fin" if gana else ""}">{casillas}</div>'
+        for o in oficios)
+    extra = "" if len(oficios) == len(LISTA) else f" t{len(oficios)}"
+    return f'<div class="tablero{extra}{" fin" if gana else ""}">{casillas}</div>'
 
 
 def pie(sesion, est, partida=None):
-    """Línea informativa para el educador: motor activo, nivel de apoyo y número de partida."""
+    """Línea informativa para el educador: motor activo, nivel de apoyo, partida y tarjetas."""
     motor = "Q-Learning" if POLITICA else "ID3"
     numero = partida if partida is not None else len(sesion["historial"]) + 1
+    tarjetas = len(est.get("tablero", LISTA))
     return (f'<p class="pie">🤖 Agente {motor} · Apoyo {NIVELES_APOYO[est["apoyo"]]} · '
-            f'Partida {numero}</p>')
+            f'Partida {numero} · {tarjetas} tarjetas</p>')
 
 
-def nueva_partida(sesion):
+def nueva_partida(sesion, tamano=12):
     """Inicia una partida: saca el oficio de una bolsa sin repetición y fija el apoyo según la sesión."""
-    est, objetivo, pista, palabras, dicho, sesion = iniciar_partida(sesion)
+    est, objetivo, pista, palabras, dicho, sesion = iniciar_partida(sesion, tamano=tamano)
     rotulo = "🤖 Pista" if pista else "🤖 Mira bien"
     return (est, objetivo, panel("¿Quién trabaja aquí? 🤔", "", rotulo, palabras, len(est["dadas"]), frase=bool(pista)),
-            tablero(est["malos"]), sonido(dicho), dicho, sesion, pie(sesion, est))
+            tablero(est["malos"], oficios=est["tablero"]), sonido(dicho), dicho, sesion, pie(sesion, est))
 
 
 def elegir(est, objetivo, sesion, evt: gr.EventData):
@@ -204,18 +214,19 @@ def elegir(est, objetivo, sesion, evt: gr.EventData):
         r = evt.oficio
     except Exception:
         r = None
-    if objetivo is None or r not in LISTA or r in est["malos"]:
+    oficios = est.get("tablero", LISTA) if est else LISTA
+    if objetivo is None or r not in oficios or r in est["malos"]:
         return (gr.skip(),) * 8
     res = procesar_eleccion(est, objetivo, sesion, r)
     if res["acierto"]:
         informe = pie(sesion, est, partida=res["partida"])
         return (est, None, panel(f"🎉 ¡Muy bien! Es el {objetivo.upper()}", "bien", "", [objetivo], len(est["dadas"])),
-                tablero(est["malos"], objetivo), sonido(res["dicho"]), res["dicho"], sesion, informe)
+                tablero(est["malos"], objetivo, oficios), sonido(res["dicho"]), res["dicho"], sesion, informe)
     rotulo = "🤖 Pista" if res["pista"] else "🤖 Mira bien"
     return (est, objetivo,
             panel(f"❌ No es {r.upper()}. ¡Intenta otra vez!", "error", rotulo, res["palabras"],
                   len(est["dadas"]), frase=bool(res["pista"])),
-            tablero(est["malos"]), sonido(res["dicho"]), res["dicho"], sesion, pie(sesion, est))
+            tablero(est["malos"], oficios=oficios), sonido(res["dicho"]), res["dicho"], sesion, pie(sesion, est))
 
 
 with gr.Blocks(title="¿Quién trabaja aquí?") as demo:
@@ -228,13 +239,15 @@ with gr.Blocks(title="¿Quién trabaja aquí?") as demo:
                 repetir = gr.Button("🔊 Repetir", elem_id="repetir")
                 nueva = gr.Button("🔄 Nueva partida", elem_id="nueva")
             informe = gr.HTML(apply_default_css=False)
+            selector = gr.Radio(["4", "6", "12"], value="12", label="Tarjetas", elem_id="tarjetas")
         with gr.Column(scale=5, min_width=480):
             casillas = gr.HTML(tablero(), js_on_load=CLIC, apply_default_css=False)
     audio = gr.HTML(js_on_load=SONAR, apply_default_css=False, visible="hidden")
 
     salidas = [est, objetivo, cartas, casillas, audio, dicho, sesion, informe]
-    demo.load(nueva_partida, inputs=sesion, outputs=salidas, show_progress="hidden")
-    nueva.click(nueva_partida, inputs=sesion, outputs=salidas, show_progress="hidden")
+    demo.load(nueva_partida, inputs=[sesion, selector], outputs=salidas, show_progress="hidden")
+    nueva.click(nueva_partida, inputs=[sesion, selector], outputs=salidas, show_progress="hidden")
+    selector.change(nueva_partida, inputs=[sesion, selector], outputs=salidas, show_progress="hidden")
     casillas.click(elegir, inputs=[est, objetivo, sesion], outputs=salidas, show_progress="hidden")
     repetir.click(sonido, inputs=dicho, outputs=audio, show_progress="hidden")
 
