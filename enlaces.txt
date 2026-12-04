@@ -1,0 +1,11 @@
+¿Quién trabaja aquí? — Kallpa-Play AI
+Inteligencia Artificial (1ASI0404) · UPC 2026-20 · NRC 9150 · Grupo 2
+
+Aplicación web (se abre en el navegador, sin instalar nada):
+https://jere.pythonanywhere.com
+
+Repositorio en GitHub:
+https://github.com/Jere348/quien-trabaja-aqui-kallpa
+
+Video demostrativo:
+https://upcedupe-my.sharepoint.com/:v:/g/personal/u202323598_upc_edu_pe/IQDVRJq3vko6RI3Cx3emWaxgAcz9lkoZWUGTPTSHg9ZMn3A?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJTdHJlYW1XZWJBcHAiLCJyZWZlcnJhbFZpZXciOiJTaGFyZURpYWxvZy1MaW5rIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXcifX0%3D&e=XhnguB
