@@ -20,6 +20,7 @@ from rutas import DOCS
 FIGURAS = DOCS / "figuras"
 SEMILLAS = range(5)
 SESIONES = 5_000
+TAMANOS = (4, 6, 12)
 COLOR = {"Q-Learning": "#2a78d6", "ID3 (baseline)": "#eb6834", "Aleatoria": "#1baf7a"}
 TINTA, TENUE, REJILLA = "#0b0b0b", "#52514e", "#e6e5e0"
 SENSIBILIDAD = {"α = 0,30 fija": {"alfa": 0.30}, "α = 0,10 fija": {"alfa": 0.10}, "α = 0,02 fija": {"alfa": 0.02},
@@ -42,6 +43,18 @@ def comparar(Q):
               "mezcla": list(PERFILES.values())}
     return {g: {n: medir(p, perfiles, SESIONES, semilla=1) for n, p in politicas(Q).items()}
             for g, perfiles in grupos.items()}
+
+
+def comparar_tamanos(Q):
+    """Métricas sobre la mezcla de perfiles para tableros de 4, 6 y 12 tarjetas."""
+    mezcla = list(PERFILES.values())
+    return {
+        str(t): {
+            "Q-Learning": medir(politica_q(Q, rng=random.Random(98)), mezcla, SESIONES, semilla=1, tamano=t),
+            "ID3 (baseline)": medir(politica_id3, mezcla, SESIONES, semilla=1, tamano=t),
+        }
+        for t in TAMANOS
+    }
 
 
 def variedad(Q):
@@ -143,17 +156,41 @@ def figura_comparacion(comparacion):
     fig.savefig(FIGURAS / "fig3_comparacion.png")
 
 
+def figura_dificultad(por_tamano):
+    """Acierto al primer intento e intentos por partida según el número de tarjetas."""
+    tamanos = [str(t) for t in TAMANOS]
+    nombres = ("Q-Learning", "ID3 (baseline)")
+    paneles = [("primer_intento", "Acierto al primer intento (%)", 100, "{:.0f}"),
+               ("intentos", "Intentos por partida", 1, "{:.2f}")]
+    fig, ejes = plt.subplots(1, 2, figsize=(8.2, 3.5))
+    ancho = .34
+    for ax, (campo, titulo, escala, fmt) in zip(ejes, paneles):
+        for i, nombre in enumerate(nombres):
+            valores = [por_tamano[t][nombre][campo] * escala for t in tamanos]
+            barras = ax.bar([j + (i - 0.5) * ancho for j in range(len(tamanos))], valores, ancho - .04,
+                            color=COLOR[nombre], label=nombre)
+            ax.bar_label(barras, [fmt.format(v) for v in valores], fontsize=8, color=TINTA, padding=2)
+        ax.set(title=titulo, xlabel="Tarjetas en el tablero", xticks=range(len(tamanos)), xticklabels=tamanos)
+        ax.grid(axis="x", visible=False)
+        ax.margins(y=.12)
+    ejes[0].legend(frameon=False, fontsize=8, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(FIGURAS / "fig5_dificultad.png")
+
+
 if __name__ == "__main__":
     Q = cargar() or sys.exit("Primero entrena el agente: python -m ia_models.q_learning")
     FIGURAS.mkdir(parents=True, exist_ok=True)
     historias = [entrenar(semilla=s)[1] for s in SEMILLAS]
     resultados = {"comparacion": comparar(Q), "variedad": variedad(Q), "politica": politica_aprendida(Q),
                   "sensibilidad": sensibilidad(), "historia_semilla_0": historias[0],
-                  "retorno_final_semillas": [h[-1]["retorno"] for h in historias]}
+                  "retorno_final_semillas": [h[-1]["retorno"] for h in historias],
+                  "por_tamano": comparar_tamanos(Q)}
     (DOCS / "resultados_hito2.json").write_text(json.dumps(resultados, ensure_ascii=False, indent=1), encoding="utf-8")
     figura_aprendizaje(historias, resultados["comparacion"])
     figura_convergencia(historias)
     figura_comparacion(resultados["comparacion"])
+    figura_dificultad(resultados["por_tamano"])
     for perfil, fila in resultados["comparacion"].items():
         print(f"\n{perfil}")
         for nombre, m in fila.items():

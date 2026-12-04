@@ -64,10 +64,11 @@ class Jugador:
     se pierden mucho más que las concretas.
     """
 
-    def __init__(self, perfil, rng):
+    def __init__(self, perfil, rng, tablero=None):
         self.dificultad, self.despiste, self.frustracion = perfil["dificultad"], perfil["despiste"], perfil["frustracion"]
         self.rng = rng
-        self.creencia = set(OFICIOS)
+        self.tablero = set(OFICIOS if tablero is None else tablero)
+        self.creencia = set(self.tablero)
 
     def recibir(self, accion, valor, compatibles):
         """Actualiza la creencia con los oficios compatibles si la pista fue comprendida."""
@@ -76,19 +77,24 @@ class Jugador:
             self.creencia &= compatibles
 
     def responder(self, malos):
-        opciones = set(OFICIOS) if self.rng.random() < self.despiste else self.creencia
+        opciones = self.tablero if self.rng.random() < self.despiste else self.creencia
         return self.rng.choice(sorted(opciones - malos))
 
 
-def partida_simulada(politica, perfil, rng, apoyo=1, objetivo=None, al_paso=None, narrar=None):
+def partida_simulada(politica, perfil, rng, apoyo=1, objetivo=None, al_paso=None, narrar=None, tamano=12):
     """Simula una partida completa y devuelve sus métricas.
 
     al_paso(s, a, r, s2, acciones2) se invoca en cada transición; s2 es None en estado terminal.
     narrar(est, accion, respuesta, acierto) permite mostrar la partida paso a paso.
     """
     objetivo = objetivo or rng.choice(list(OFICIOS))
-    est = nuevo_estado() | {"apoyo": apoyo}
-    jugador, malos = Jugador(perfil, rng), set()
+    if tamano < len(OFICIOS):
+        otros = [o for o in OFICIOS if o != objetivo]
+        tablero = {objetivo, *rng.sample(otros, tamano - 1)}
+    else:
+        tablero = None
+    est = nuevo_estado(tablero) | {"apoyo": apoyo}
+    jugador, malos = Jugador(perfil, rng, tablero), set()
     retorno, fuerte, acierto, primera = 0.0, False, False, None
     for turno in range(1, MAX_TURNOS + 1):
         s, a = clave(est, objetivo), politica(est, objetivo)
@@ -118,20 +124,20 @@ def partida_simulada(politica, perfil, rng, apoyo=1, objetivo=None, al_paso=None
             "primera": primera}
 
 
-def sesion_simulada(politica, perfil, rng, al_paso=None, partidas=PARTIDAS_SESION):
+def sesion_simulada(politica, perfil, rng, al_paso=None, partidas=PARTIDAS_SESION, tamano=12):
     """Simula una sesión: el nivel de apoyo se actualiza con el desempeño de las partidas previas."""
     historial, resultados = [], []
     for _ in range(partidas):
-        res = partida_simulada(politica, perfil, rng, nivel_apoyo(historial), al_paso=al_paso)
+        res = partida_simulada(politica, perfil, rng, nivel_apoyo(historial), al_paso=al_paso, tamano=tamano)
         historial.append(res["fallos"])
         resultados.append(res)
     return resultados
 
 
-def medir(politica, perfiles, sesiones, semilla=0):
+def medir(politica, perfiles, sesiones, semilla=0, tamano=12):
     """Métricas medias de una política sobre sesiones simuladas, repartidas entre los perfiles dados."""
     rng = random.Random(semilla)
-    res = [r for i in range(sesiones) for r in sesion_simulada(politica, perfiles[i % len(perfiles)], rng)]
+    res = [r for i in range(sesiones) for r in sesion_simulada(politica, perfiles[i % len(perfiles)], rng, tamano=tamano)]
     n = len(res)
     return {
         "retorno": sum(r["retorno"] for r in res) / n,

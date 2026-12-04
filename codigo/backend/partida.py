@@ -10,7 +10,8 @@ from ia_models.entorno import MIRA_BIEN, NIVELES_APOYO, nivel_apoyo
 from ia_models.q_learning import VARIEDAD, cargar, politica_q
 from rutas import REGISTRO
 
-CAMPOS = ["fecha", "sesion", "partida", "apoyo", "objetivo", "pista", "respuesta", "acierto", "fallos"]
+CAMPOS = ["fecha", "sesion", "partida", "apoyo", "objetivo", "pista", "respuesta", "acierto", "fallos",
+          "tarjetas", "tablero"]
 LISTA = list(OFICIOS)
 Q = cargar()
 POLITICA = politica_q(Q, VARIEDAD) if Q else None
@@ -18,14 +19,19 @@ POLITICA = politica_q(Q, VARIEDAD) if Q else None
 
 def registrar(sesion, est, objetivo, respuesta, acierto):
     """Añade el turno a la matriz de eventos, sin datos personales, para calibrar el modelo del jugador."""
-    REGISTRO.parent.mkdir(exist_ok=True)
-    nuevo = not REGISTRO.exists()
-    with REGISTRO.open("a", newline="", encoding="utf-8") as f:
-        salida = csv.writer(f)
-        if nuevo:
-            salida.writerow(CAMPOS)
-        salida.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), sesion["id"], len(sesion["historial"]) + 1,
-                         NIVELES_APOYO[est["apoyo"]], objetivo, est["pista"], respuesta, int(acierto), est["fallos"]])
+    oficios = est.get("tablero", LISTA)
+    try:
+        REGISTRO.parent.mkdir(exist_ok=True)
+        nuevo = not REGISTRO.exists()
+        with REGISTRO.open("a", newline="", encoding="utf-8") as f:
+            salida = csv.writer(f)
+            if nuevo:
+                salida.writerow(CAMPOS)
+            salida.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), sesion["id"], len(sesion["historial"]) + 1,
+                             NIVELES_APOYO[est["apoyo"]], objetivo, est["pista"], respuesta, int(acierto),
+                             est["fallos"], len(oficios), "|".join(oficios)])
+    except OSError:
+        pass
 
 
 def siguiente_turno(est, objetivo, dicho):
@@ -41,13 +47,19 @@ def siguiente_turno(est, objetivo, dicho):
     return pista, palabras, dicho
 
 
-def iniciar_partida(sesion):
+def iniciar_partida(sesion, tamano=12):
     """Inicia una partida: saca el oficio de una bolsa sin repetición y fija el apoyo según la sesión."""
     sesion = sesion or {"id": uuid.uuid4().hex[:8], "historial": [], "bolsa": []}
     if not sesion["bolsa"]:
         sesion["bolsa"] = random.sample(LISTA, len(LISTA))
-    est = nuevo_estado() | {"malos": [], "apoyo": nivel_apoyo(sesion["historial"])}
     objetivo = sesion["bolsa"].pop()
+    n = int(tamano)
+    if n < len(LISTA):
+        elegidos = {objetivo, *random.sample([o for o in LISTA if o != objetivo], n - 1)}
+        oficios = [o for o in LISTA if o in elegidos]
+    else:
+        oficios = list(LISTA)
+    est = nuevo_estado(oficios) | {"malos": [], "apoyo": nivel_apoyo(sesion["historial"]), "tablero": oficios}
     pista, palabras, dicho = siguiente_turno(est, objetivo, ["¿Quién trabaja aquí?"])
     return est, objetivo, pista, palabras, dicho, sesion
 
