@@ -19,7 +19,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cd codigo
-python juego.py
+python -m frontend.juego
 ```
 
 ### Windows (PowerShell)
@@ -31,7 +31,7 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 cd codigo
-python juego.py
+python -m frontend.juego
 ```
 
 Si PowerShell no deja activar el entorno, ejecuta antes `Set-ExecutionPolicy -Scope Process RemoteSigned`.
@@ -45,13 +45,13 @@ El juego ya trae la tabla Q entrenada (`datos/q_tabla.json`) y las voces (`datos
 Con el entorno activado y dentro de `codigo/` (los comandos son iguales en Linux y Windows):
 
 ```bash
-python experimento_a_agente.py          # Hito 1: partida en consola con el baseline ID3
-python experimento_a_agente.py --sim    # Hito 1: métricas del baseline con jugador ideal
-python q_learning.py                    # entrena Q-Learning y guarda datos/q_tabla.json (~5 s)
-python q_learning.py --demo             # partidas guiadas paso a paso con jugador simulado
-python q_learning.py --jugar            # sesión en consola con la política aprendida
-python evaluacion.py                    # métricas y figuras en docs/ (~2 min)
-python descargar_pictogramas.py         # vuelve a bajar pictogramas faltantes de ARASAAC
+python -m ia_models.agente_id3          # Hito 1: partida en consola con el baseline ID3
+python -m ia_models.agente_id3 --sim    # Hito 1: métricas del baseline con jugador ideal
+python -m ia_models.q_learning          # entrena Q-Learning y guarda datos/q_tabla.json (~5 s)
+python -m ia_models.q_learning --demo   # partidas guiadas paso a paso con jugador simulado
+python -m ia_models.q_learning --jugar  # sesión en consola con la política aprendida
+python -m ia_models.evaluacion          # métricas y figuras en docs/ (~2 min)
+python -m backend.descargar_pictogramas # vuelve a bajar pictogramas faltantes de ARASAAC
 ```
 
 En Windows, si la consola no muestra bien los emojis o las tildes, ejecuta antes `chcp 65001`.
@@ -59,12 +59,18 @@ En Windows, si la consola no muestra bien los emojis o las tildes, ejecuta antes
 ## Estructura
 
 - `codigo/`
-  - `experimento_a_agente.py` — reglas del juego y baseline ID3
-  - `entorno.py` — el juego como MDP y jugador simulado
-  - `q_learning.py` — entrenamiento y política del agente
-  - `evaluacion.py` — comparación con el baseline, convergencia y figuras
-  - `juego.py` — interfaz de pictogramas con voz, conectada al agente
-  - `descargar_pictogramas.py` — descarga del catálogo ARASAAC
+  - `rutas.py` — rutas compartidas del proyecto
+  - `ia_models/`
+    - `agente_id3.py` — reglas del juego y baseline ID3
+    - `entorno.py` — el juego como MDP y jugador simulado
+    - `q_learning.py` — entrenamiento y política del agente
+    - `evaluacion.py` — comparación con el baseline, convergencia y figuras
+  - `backend/`
+    - `voz.py` — síntesis de voz con gTTS y caché de MP3
+    - `partida.py` — carga de la tabla Q, lógica de turnos y registro CSV
+    - `descargar_pictogramas.py` — descarga del catálogo ARASAAC
+  - `frontend/`
+    - `juego.py` — interfaz de pictogramas con voz, conectada al agente
 - `datos/`
   - `escenarios.json` — 12 oficios y sus atributos
   - `modelo_jugador.json` — supuestos del jugador simulado y de la recompensa

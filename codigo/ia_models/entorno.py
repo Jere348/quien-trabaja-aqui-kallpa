@@ -7,11 +7,11 @@ Recompensa premio por acierto, costo por pista (mayor si es fuerte) y frustraci√
 """
 import json
 import random
-from pathlib import Path
 
-from experimento_a_agente import ATRIBUTOS, FUERTES, OFICIOS, elegir_pista, evaluar, nuevo_estado
+from ia_models.agente_id3 import ATRIBUTOS, FUERTES, OFICIOS, elegir_pista, evaluar, nuevo_estado
+from rutas import DATOS
 
-MODELO = json.loads((Path(__file__).resolve().parent.parent / "datos" / "modelo_jugador.json").read_text(encoding="utf-8"))
+MODELO = json.loads((DATOS / "modelo_jugador.json").read_text(encoding="utf-8"))
 PERFILES = MODELO["perfiles"]
 RECOMPENSA = MODELO["recompensa"]
 ULTIMA = MODELO["ultima_pista"]

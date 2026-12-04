@@ -1,20 +1,20 @@
 """Modelo principal: Q-Learning tabular que aprende qué pista dar en cada estado del juego.
 
 Uso:
-    python q_learning.py            Entrena y guarda datos/q_tabla.json
-    python q_learning.py --jugar    Sesión en consola guiada por la política aprendida
-    python q_learning.py --demo     Partidas de un jugador simulado, paso a paso
+    python -m ia_models.q_learning            Entrena y guarda datos/q_tabla.json
+    python -m ia_models.q_learning --jugar    Sesión en consola guiada por la política aprendida
+    python -m ia_models.q_learning --demo     Partidas de un jugador simulado, paso a paso
 """
 import json
 import random
 import sys
-from pathlib import Path
 
-from entorno import (MIRA_BIEN, NIVELES_APOYO, PARTIDAS_SESION, PERFILES, acciones, clave, medir, nivel_apoyo,
-                     partida_simulada, politica_id3, sesion_simulada)
-from experimento_a_agente import OFICIOS, frase, humano, nuevo_estado, partida
+from ia_models.agente_id3 import OFICIOS, frase, humano, nuevo_estado, partida
+from ia_models.entorno import (MIRA_BIEN, NIVELES_APOYO, PARTIDAS_SESION, PERFILES, acciones, clave, medir, nivel_apoyo,
+                               partida_simulada, politica_id3, sesion_simulada)
+from rutas import DATOS
 
-TABLA = Path(__file__).resolve().parent.parent / "datos" / "q_tabla.json"
+TABLA = DATOS / "q_tabla.json"
 EPISODIOS, ALFA, OMEGA, GAMMA, EPSILON = 300_000, None, 0.85, 0.95, (1.0, 0.05)
 FRACCION_EXPLORACION = 0.7
 VARIEDAD = 0.25
@@ -141,7 +141,7 @@ def demo(Q, perfil="apoyo alto", partidas=3, semilla=6):
 
 if __name__ == "__main__":
     if "--jugar" in sys.argv or "--demo" in sys.argv:
-        Q = cargar() or sys.exit("Primero entrena el agente: python q_learning.py")
+        Q = cargar() or sys.exit("Primero entrena el agente: python -m ia_models.q_learning")
         jugar(Q) if "--jugar" in sys.argv else demo(Q)
     else:
         Q, historia = entrenar()

@@ -4,15 +4,18 @@ Genera datos/pictogramas/<palabra>.png y catalogo.json (palabra -> id ARASAAC).
 Los ids registrados en catalogo.json tienen prioridad sobre la búsqueda automática.
 
 Pictogramas: ARASAAC (https://arasaac.org), Gobierno de Aragón, licencia CC BY-NC-SA.
+
+Uso:
+    python -m backend.descargar_pictogramas
 """
 import json
 import urllib.parse
 import urllib.request
-from pathlib import Path
 
-from experimento_a_agente import ATRIBUTOS, OFICIOS, tarjetas
+from ia_models.agente_id3 import ATRIBUTOS, OFICIOS, tarjetas
+from rutas import PICTOS
 
-CARPETA = Path(__file__).resolve().parent.parent / "datos" / "pictogramas"
+CARPETA = PICTOS
 CATALOGO = CARPETA / "catalogo.json"
 API = "https://api.arasaac.org/v1/pictograms/es/search/"
 IMG = "https://static.arasaac.org/pictograms/{0}/{0}_500.png"

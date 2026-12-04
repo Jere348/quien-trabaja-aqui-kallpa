@@ -1,23 +1,22 @@
 """Evaluación del agente: compara Q-Learning con el baseline ID3 y una política aleatoria.
 
 Uso:
-    python evaluacion.py    Escribe docs/resultados_hito2.json y las figuras en docs/figuras/
+    python -m ia_models.evaluacion    Escribe docs/resultados_hito2.json y las figuras en docs/figuras/
 """
 import json
 import random
 import statistics
 import sys
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from entorno import MODELO, NIVELES_APOYO, PERFILES, medir, politica_aleatoria, politica_id3, sesion_simulada
-from experimento_a_agente import FUERTES, OFICIOS
-from q_learning import VARIEDAD, cargar, entrenar, politica_q
+from ia_models.agente_id3 import FUERTES, OFICIOS
+from ia_models.entorno import MODELO, NIVELES_APOYO, PERFILES, medir, politica_aleatoria, politica_id3, sesion_simulada
+from ia_models.q_learning import VARIEDAD, cargar, entrenar, politica_q
+from rutas import DOCS
 
-DOCS = Path(__file__).resolve().parent.parent / "docs"
 FIGURAS = DOCS / "figuras"
 SEMILLAS = range(5)
 SESIONES = 5_000
@@ -145,7 +144,7 @@ def figura_comparacion(comparacion):
 
 
 if __name__ == "__main__":
-    Q = cargar() or sys.exit("Primero entrena el agente: python q_learning.py")
+    Q = cargar() or sys.exit("Primero entrena el agente: python -m ia_models.q_learning")
     FIGURAS.mkdir(parents=True, exist_ok=True)
     historias = [entrenar(semilla=s)[1] for s in SEMILLAS]
     resultados = {"comparacion": comparar(Q), "variedad": variedad(Q), "politica": politica_aprendida(Q),

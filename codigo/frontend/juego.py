@@ -4,34 +4,18 @@ El agente elige cada pista con la política aprendida y ajusta el nivel de apoyo
 de las partidas anteriores de la sesión. Si aún no hay tabla Q entrenada usa el baseline ID3.
 
 Uso:
-    python juego.py    Servidor en http://127.0.0.1:7860
+    python -m frontend.juego    Servidor en http://127.0.0.1:7860
 """
-import base64
-import csv
-import hashlib
-import random
-import re
 import threading
-import time
-import uuid
-from pathlib import Path
 from urllib.parse import quote
 
 import gradio as gr
-from gtts import gTTS
 
-from entorno import MIRA_BIEN, NIVELES_APOYO, nivel_apoyo
-from experimento_a_agente import ATRIBUTOS, OFICIOS, dar_pista, evaluar, nuevo_estado, tarjetas
-from q_learning import VARIEDAD, cargar, politica_q
-
-DATOS = Path(__file__).resolve().parent.parent / "datos"
-PICTOS = DATOS / "pictogramas"
-AUDIO = DATOS / "audio"
-REGISTRO = DATOS / "registro" / "partidas.csv"
-CAMPOS = ["fecha", "sesion", "partida", "apoyo", "objetivo", "pista", "respuesta", "acierto", "fallos"]
-LISTA = list(OFICIOS)
-Q = cargar()
-POLITICA = politica_q(Q, VARIEDAD) if Q else None
+from backend.partida import LISTA, POLITICA, iniciar_partida, procesar_eleccion
+from backend.voz import precargar, sonido
+from ia_models.agente_id3 import ATRIBUTOS
+from ia_models.entorno import NIVELES_APOYO
+from rutas import DATOS, PICTOS
 
 FUENTE = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">'
 CLARO = """() => {
@@ -199,84 +183,20 @@ def tablero(malos=(), gana=None):
     return f'<div class="tablero{" fin" if gana else ""}">{casillas}</div>'
 
 
-def pregunta(palabras):
-    return f"¿{' '.join(palabras)}?"
-
-
-def voz(texto, sintetizar=True):
-    """Fragmento MP3 cacheado en disco; lo sintetiza si falta. Retorna None si no está disponible."""
-    texto = re.sub(r"[^\w\s¡!¿?.,:]", "", texto).strip().lower()
-    archivo = AUDIO / f"{hashlib.md5(texto.encode()).hexdigest()}.mp3"
-    if not archivo.exists() and sintetizar:
-        tmp = archivo.with_suffix(f".{threading.get_ident()}.tmp")
-        try:
-            AUDIO.mkdir(exist_ok=True)
-            gTTS(texto, lang="es", tld="com.mx", timeout=5).save(tmp)
-            tmp.replace(archivo)
-        except Exception:
-            tmp.unlink(missing_ok=True)
-    return archivo if archivo.exists() else None
-
-
-def precargar():
-    """Genera en segundo plano todos los fragmentos de voz del juego."""
-    fijos = ["¿Quién trabaja aquí?", "¡Intenta otra vez!", "Mira bien.", "¡Muy bien!"]
-    por_oficio = [f for o in LISTA for f in (o, f"No es {o}.", f"Es el {o}.")]
-    pistas = {pregunta(tarjetas(a, OFICIOS[o][a])) for o in LISTA for a in ATRIBUTOS}
-    for frase in [*fijos, *por_oficio, *sorted(pistas)]:
-        voz(frase)
-
-
-def sonido(dicho):
-    """Concatena los fragmentos cacheados en un <audio> oculto; el nonce fuerza repetir frases iguales."""
-    partes = [voz(f, sintetizar=False) for f in dicho or []]
-    mp3 = b"".join(p.read_bytes() for p in partes if p)
-    if not mp3:
-        return ""
-    return f'<audio src="data:audio/mpeg;base64,{base64.b64encode(mp3).decode()}" data-n="{time.time_ns()}"></audio>'
-
-
-def registrar(sesion, est, objetivo, respuesta, acierto):
-    """Añade el turno a la matriz de eventos, sin datos personales, para calibrar el modelo del jugador."""
-    REGISTRO.parent.mkdir(exist_ok=True)
-    nuevo = not REGISTRO.exists()
-    with REGISTRO.open("a", newline="", encoding="utf-8") as f:
-        salida = csv.writer(f)
-        if nuevo:
-            salida.writerow(CAMPOS)
-        salida.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), sesion["id"], len(sesion["historial"]) + 1,
-                         NIVELES_APOYO[est["apoyo"]], objetivo, est["pista"], respuesta, int(acierto), est["fallos"]])
-
-
-def pie(sesion, est):
+def pie(sesion, est, partida=None):
     """Línea informativa para el educador: motor activo, nivel de apoyo y número de partida."""
     motor = "Q-Learning" if POLITICA else "ID3"
+    numero = partida if partida is not None else len(sesion["historial"]) + 1
     return (f'<p class="pie">🤖 Agente {motor} · Apoyo {NIVELES_APOYO[est["apoyo"]]} · '
-            f'Partida {len(sesion["historial"]) + 1}</p>')
-
-
-def turno(est, objetivo, mensaje, tono, dicho):
-    pista = dar_pista(est, objetivo, POLITICA)
-    est["pista"] = pista[0] if pista else MIRA_BIEN
-    if pista:
-        palabras = tarjetas(*pista)
-        dicho = [*dicho, pregunta(palabras)]
-    else:
-        palabras = sorted(est["cands"])
-        dicho = [*dicho, "Mira bien.", *palabras]
-    rotulo = "🤖 Pista" if pista else "🤖 Mira bien"
-    return (est, objetivo, panel(mensaje, tono, rotulo, palabras, len(est["dadas"]), frase=bool(pista)),
-            tablero(est["malos"]), sonido(dicho), dicho)
+            f'Partida {numero}</p>')
 
 
 def nueva_partida(sesion):
     """Inicia una partida: saca el oficio de una bolsa sin repetición y fija el apoyo según la sesión."""
-    sesion = sesion or {"id": uuid.uuid4().hex[:8], "historial": [], "bolsa": []}
-    if not sesion["bolsa"]:
-        sesion["bolsa"] = random.sample(LISTA, len(LISTA))
-    est = nuevo_estado() | {"malos": [], "apoyo": nivel_apoyo(sesion["historial"])}
-    salida = turno(est, sesion["bolsa"].pop(), "¿Quién trabaja aquí? 🤔", "", ["¿Quién trabaja aquí?"])
-    return *salida, sesion, pie(sesion, est)
+    est, objetivo, pista, palabras, dicho, sesion = iniciar_partida(sesion)
+    rotulo = "🤖 Pista" if pista else "🤖 Mira bien"
+    return (est, objetivo, panel("¿Quién trabaja aquí? 🤔", "", rotulo, palabras, len(est["dadas"]), frase=bool(pista)),
+            tablero(est["malos"]), sonido(dicho), dicho, sesion, pie(sesion, est))
 
 
 def elegir(est, objetivo, sesion, evt: gr.EventData):
@@ -286,17 +206,16 @@ def elegir(est, objetivo, sesion, evt: gr.EventData):
         r = None
     if objetivo is None or r not in LISTA or r in est["malos"]:
         return (gr.skip(),) * 8
-    acierto = evaluar(est, objetivo, r)
-    registrar(sesion, est, objetivo, r, acierto)
-    if acierto:
-        dicho = ["¡Muy bien!", f"Es el {objetivo}."]
-        informe = pie(sesion, est)
-        sesion["historial"].append(est["fallos"])
+    res = procesar_eleccion(est, objetivo, sesion, r)
+    if res["acierto"]:
+        informe = pie(sesion, est, partida=res["partida"])
         return (est, None, panel(f"🎉 ¡Muy bien! Es el {objetivo.upper()}", "bien", "", [objetivo], len(est["dadas"])),
-                tablero(est["malos"], objetivo), sonido(dicho), dicho, sesion, informe)
-    est["malos"].append(r)
-    salida = turno(est, objetivo, f"❌ No es {r.upper()}. ¡Intenta otra vez!", "error", [f"No es {r}.", "¡Intenta otra vez!"])
-    return *salida, sesion, pie(sesion, est)
+                tablero(est["malos"], objetivo), sonido(res["dicho"]), res["dicho"], sesion, informe)
+    rotulo = "🤖 Pista" if res["pista"] else "🤖 Mira bien"
+    return (est, objetivo,
+            panel(f"❌ No es {r.upper()}. ¡Intenta otra vez!", "error", rotulo, res["palabras"],
+                  len(est["dadas"]), frase=bool(res["pista"])),
+            tablero(est["malos"]), sonido(res["dicho"]), res["dicho"], sesion, pie(sesion, est))
 
 
 with gr.Blocks(title="¿Quién trabaja aquí?") as demo:

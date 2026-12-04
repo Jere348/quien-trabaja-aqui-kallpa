@@ -1,17 +1,18 @@
 """Agente guía basado en ganancia de información (ID3) para "¿Quién trabaja aquí?".
 
 Uso:
-    python experimento_a_agente.py          Partida en consola.
-    python experimento_a_agente.py --sim    Simulación de 1000 partidas.
+    python -m ia_models.agente_id3          Partida en consola.
+    python -m ia_models.agente_id3 --sim    Simulación de 1000 partidas.
 """
 import json
 import math
 import random
 import sys
 from collections import Counter
-from pathlib import Path
 
-DATOS = json.loads((Path(__file__).resolve().parent.parent / "datos" / "escenarios.json").read_text(encoding="utf-8"))
+from rutas import DATOS as DIR_DATOS
+
+DATOS = json.loads((DIR_DATOS / "escenarios.json").read_text(encoding="utf-8"))
 OFICIOS = {o["oficio"]: o for o in DATOS["oficios"]}
 ATRIBUTOS = DATOS["atributos"]
 FRASES = DATOS["frases"]
