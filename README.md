@@ -73,6 +73,10 @@ hf upload <usuario>/quien-trabaja-aqui . . --repo-type space --exclude ".venv/*"
 
 El Space queda en `https://huggingface.co/spaces/<usuario>/quien-trabaja-aqui`.
 
+### Otros servidores (PythonAnywhere, Render…)
+
+`asgi.py` expone el juego como aplicación ASGI: `uvicorn asgi:app`. Solo hace falta instalar `gradio` y `gTTS`.
+
 ## Entrenar, evaluar y calibrar el agente
 
 Con el entorno activado y dentro de `codigo/` (los comandos son iguales en Linux y Windows):
